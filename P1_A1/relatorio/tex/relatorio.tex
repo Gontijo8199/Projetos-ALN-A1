@@ -1,0 +1,115 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage{amsmath, amssymb, graphicx, float, setspace, hyperref}
+\usepackage[top=1.5cm,bottom=1.5cm,left=1.75cm,right=1.75cm]{geometry}
+\usepackage[tiny]{titlesec} 
+
+\hypersetup{colorlinks=true, allcolors=blue}
+
+\begin{document}
+\onehalfspacing
+
+\begin{center}
+    \vspace{0.4cm}
+    \textbf{\Large Projeto 1: Complexidade Computacional} \\
+    \textit{\Large Álgebra Linear Numérica} \\
+    \vspace{0.4cm}
+    \textbf{Rafael Gontijo Ferreira} \\
+    \href{mailto:rafael.ferreira.2@fgv.edu.br}{\texttt{rafael.ferreira.2@fgv.edu.br}} \\
+\end{center}
+
+\vspace{0.5cm}
+
+Este relatório parte da perspectiva de que a flag de execução \texttt{i\_have\_time = true} está ativa. Os testes foram executados via \texttt{python3 ex1.py} 1 e \texttt{python3 ex2.py} ou \texttt{julia ex1.jl 1} e \texttt{julia ex2.jl 1}, permitindo análises mais longas e abrangentes dos algoritmos implementados. 
+
+\section*{Questão 1. Produto de Matrizes (ex1.py e ex1.jl)}
+
+As funções buscam apresentar o impacto da vetorização e das bibliotecas otimizadas na performance. A implementação \texttt{mat\_prod} representa a forma ingênua (\textit{naive}) de multiplicação, com três laços aninhados e complexidade $O(n^3)$. Já a \texttt{mat\_prod\_dot} introduz uma melhoria ao utilizar o produto interno para calcular as entradas (não altera complexidade teórica), enquanto a \texttt{mat\_prod\_np} utiliza das funções nativas do numpy, que exploram bibliotecas de baixo nível como a BLAS (mesma complexidade teórica, mas vi relatos que na prática $O(n^{2.807})$).
+
+
+\textbf{(a)} A implementação segue a fórmula $C_{i,j} = \sum_{k=1}^n A_{i,k} \times B_{k,j}$. Sem o uso de operações vetorizadas, o algoritmo apresenta complexidade computacional de $O(n^3)$. A estrutura da multiplicação segue: $\mathbb{R}^p \to \mathbb{R}^n \to \mathbb{R}^m$, onde $A \in \mathbb{R}^{m \times n}$ e $B \in \mathbb{R}^{n \times p}$. Todas as funções contemplam tratamento de erro para garantir a compatibilidade das operações.
+
+\textbf{(b)} Para os testes, foram definidos tamanhos de matrizes quadradas (de $2\times2$ até $1024\times1024$) e matrizes retangulares ("altas" ou "chatas"), com $m$ ou $n$ fixos em 64 e a outra dimensão variando até 1024. \textit{Quase} todos os testes mantêm padrões de $2^n$ (alguns não seguem isso se \texttt{i\_have\_time = false}). A medição temporal foi feita com o decorador \texttt{@tempo\_de\_execucao}, utilizando \texttt{time.perf\_counter()}. O método repete a execução 5 vezes para extrair a média e o desvio padrão, retornando junto ao resultado da função.
+
+\textbf{(c)} Com a implementação da função \texttt{mat\_prod\_dot}, observa-se uma redução significativa no tempo de execução. Embora a complexidade teórica continue sendo $O(n^3)$, a vetorização permite que o processador trate blocos de dados de forma mais eficiente, reduzindo o tempo de processamento.
+
+\textbf{(d)} Em comparação com os métodos nativos, a diferença de performance é extrema. Embora a complexidade teórica se mantenha em $O(n^3)$, estas funções utilizam bibliotecas de alto rendimento (como BLAS e LAPACK, na doc das linguagens tem um bom capítulo sobre isso!). Pelo que foi entendido na leitura, essas ferramentas são otimizadas para tirar partido da hierarquia de memória do CPU (cache blocking) e utilizam instruções de vetorização SIMD e paralelismo. Em casos específicos de matrizes muito grandes, podem inclusive recorrer a algoritmos sub-cúbicos (\textit{"divide and conquer"}) como o de Strassen ($O(n^{\sim2.81})$), tornando os métodos manuais inviáveis em larga escala. (Como não ficar curioso depois de ser derrotado pelo numpy)
+
+\section*{Questão 2. Resolvendo sistemas tridiagonais  (ex2.py e ex2.jl)}
+
+O objetivo nesta questão é explorar como o conhecimento prévio da estrutura de uma matriz (neste caso, tridiagonal) pode reduzir o esforço computacional. Enquanto um solver ingênuo trata a matriz como densa, incorrendo em custos desnecessários, o Algoritmo de Thomas aproveita a esparsidade para realizar a eliminação e a substituição de forma linear ($O(n)$).
+
+
+
+\textbf{(a)} O código contempla três implementações distintas. A primeira, \texttt{solve\_tridiag\_1}, realiza a eliminação e a \textit{back substitution} com loops nativos. A segunda, \texttt{solve\_tridiag\_2}, substitui os loops internos por operações vetorizadas. A terceira, \texttt{solve\_tridiag\_3}, implementa o Algoritmo de Thomas, operando apenas sobre as diagonais não nulas. E a nativa, \texttt{solve\_tridiag\_np}.
+
+\textbf{(b)} Para validação, foi implementado a função \texttt{tridiagonal(n)}, que gera matrizes tridiagonais inversíveis (diagonal dominante). Os testes variaram de $n=2$ até $1024$, medindo a precisão dos resultados através do erro residual ($\|r\|_2= \|Ax - b\|_2$) em relação ao vetor esperado.
+
+\textbf{(c)} As complexidades temporais esperadas são: $O(n^3)$ para a versão com loops nativos (tratando a matriz como densa), $O(n^3)$ para a versão vetorizada, que otimiza as operações de linha via fatiamento de vetores, e $O(n)$ para o Algoritmo de Thomas (no caso de incluir a verificação se a matrix é tridiagonal, o algoritmo de Thomas assume complexidade de $O(n^2)$, veja a consideração notebook jupyter enviado.)
+
+\textbf{(d)} Observa-se que, para matrizes de grande porte, o Algoritmo de Thomas supera consideravelmente os outros métodos, pois o tempo de execução cresce linearmente com n. Para valores de n maiores ainda, o Algoritmo de Thomas com verificação de tridiagonal também supera os demais (confira no notebook jupyter).
+\
+\section*{Considerações interessantes (informações que achei pesquisando)}
+Espera-se que o Julia apresente um desempenho significativamente superior ao Python nos laços nativos (ingênuos ou \textit{naive}), uma vez que o Julia é uma linguagem compilada JIT (\textit{Just-In-Time}), enquanto os laços do Python são interpretados, o que gera um custo operacional (\textit{overhead}) maior por iteração. 
+
+No Python, o salto de performance entre as funções \texttt{mat\_prod} e \texttt{mat\_prod\_dot} é massivo (frequentemente entre 10 e 100 vezes). Isto ocorre porque a função \texttt{np.dot} delega o processamento para código pré-compilado em C e Fortran, otimizado para operações vetoriais.
+
+No que diz respeito ao solver tridiagonal, a função nativa \texttt{np.linalg.solve} mostra-se extremamente eficiente para valores pequenos de $n$ devido ao seu baixo custo inicial de execução. Contudo, à medida que o sistema cresce (Sem verificação de tridiagonal: $n > \sim128$, com verificação: $n > \sim1200$), a implementação $O(n)$ baseada no Algoritmo de Thomas passa a dominar o solver do numpy.
+
+Sutileza é importante. Em Julia, a operação de fatiamento \texttt{A[i,:]} cria, por definição, uma cópia da linha na memória. Este comportamento pode resultar em alocações excessivas e degradar a performance, a menos que sejam utilizadas \texttt{@views} para manipular os dados sem duplicação.
+\section*{Galeria de visualizações}
+Todos os gráficos estão em escala logaritmica por logaritmica (LogLog), a área colorida representa o intervalo [tempo - desvio padrão , tempo + desvio padrão]. Nos gráficos fica evidente as complexidades esperadas e outras resultados importantes como: vetorização superando o método ingênuo ou algoritmo de Thomas superando o própio numpy em $n$ maiores. (A versão de Thomas apresentado nos gráficos inclui a verificação se a matrix é tridiagonal)
+
+A forma com que os desvios (e em geral o comportamento da variação de tempo) estão se comportando nos gráficos em Julia me levou a questionar se não há algo acontecendo "por trás dos panos"  quando calcula-se a mesma função varias vezes. Isto é, porque a primeira execução é mais lenta que as subsequentes? (não tive tempo para descobrir) 
+
+
+\begin{figure}[H]
+
+    \centering
+        \begin{minipage}{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../graficos/Figure_3.png}
+        \small Questão 1 - Quadradas Python
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../graficos/Figure_4.png}
+        \small Questão 1 - Quadradas Julia
+
+    \end{minipage}
+
+
+    \begin{minipage}{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../graficos/Figure_1.png}
+        \small Questão 2 - Tridiagonais Python
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../graficos/Figure_2.png}
+        \small Questão 2 - Tridiagonais Julia
+
+    \end{minipage}
+
+    \begin{minipage}{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../graficos/Figure_5.png}
+        \small Questão 2 - Erro Residual Python
+
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../graficos/Figure_6.png}
+        \small Questão 2 - Erro Residual Julia
+
+    \end{minipage}
+
+\end{figure}
+
+
+\end{document}
